@@ -3,7 +3,7 @@
     "raeume": {
       ".read": true,
       "$nr": {
-        ".write": "$nr.matches(/^[0-9A-Za-z-]{1,12}$/)",
+        ".write": "$nr.length <= 12 && $nr.matches(/^[0-9A-Za-z]+$/)",
         ".validate": "newData.hasChildren(['status', 'zeit', 'bis'])",
         "status": { ".validate": "newData.val() === 'gruen' || newData.val() === 'gelb' || newData.val() === 'rot'" },
         "zeit": { ".validate": "newData.isNumber()" },

@@ -1,10 +1,17 @@
 // Gemeinsame Logik für Anzeige und Eingabeseite – normalerweise nicht ändern.
 (function () {
+  // Fehler direkt anzeigen (die Fehlerbox ist in index.html/lehrer.html definiert) und abbrechen
+  function stopp(text) { if (window.daltonFehler) window.daltonFehler(text); throw new Error(text); }
   const C = window.DALTON_CONFIG;
+  if (!C) stopp("config.js enthält einen Tippfehler oder fehlt. Meist fehlt ein Komma oder eine Klammer, oder „const firebaseConfig =“ bzw. „;“ wurde mitkopiert.");
   const DEMO = !C.firebase || !C.firebase.databaseURL;
   const KEY = "dalton-raeume";
   let db = null;
   if (!DEMO) {
+    if (typeof firebase === "undefined")
+      stopp("Die Firebase-Bibliothek konnte nicht geladen werden. Internet prüfen bzw. Schul-IT bitten, www.gstatic.com freizugeben.");
+    if (!/^https:\/\/[\w-]+\.(firebaseio\.com|[\w-]+\.firebasedatabase\.app)\/?$/.test(C.firebase.databaseURL))
+      stopp("databaseURL in config.js ist unvollständig oder falsch: \"" + C.firebase.databaseURL + "\". Sie muss auf .firebasedatabase.app enden.");
     firebase.initializeApp(C.firebase);
     db = firebase.database();
   }
@@ -68,7 +75,11 @@
       if (kanal) kanal.onmessage = () => cb(lokalLesen());
       window.addEventListener("storage", e => { if (e.key === KEY) cb(lokalLesen()); });
     } else {
-      db.ref("raeume").on("value", s => cb(s.val() || {}), err => console.error(err));
+      db.ref("raeume").on("value", s => cb(s.val() || {}), err => {
+        console.error(err);
+        if (window.daltonFehler) window.daltonFehler("Firebase verweigert den Zugriff (" + (err.code || err.message) +
+          "). Sind die Regeln aus database.rules.json in Firebase eingefügt und veröffentlicht?");
+      });
     }
   }
 

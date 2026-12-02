@@ -4,19 +4,17 @@
 // ===============================================================
 window.DALTON_CONFIG = {
 
-  // 1) Firebase-Zugangsdaten (siehe ANLEITUNG.md, Schritt 1).
-  //    Solange hier null steht, läuft das Tool im DEMO-MODUS:
-  //    Es funktioniert dann nur auf EINEM Gerät (z. B. zwei Tabs im selben Browser).
-  firebase: firebaseConfig = {
-  apiKey: "AIzaSyAlZ19w-YnlItTiuzrZOjVDBL2xZHIgqS4",
-  authDomain: "dalton-raeume.firebaseapp.com",
-  databaseURL: "https://dalton-raeume-default-rtdb.europe-west1.firebasedatabase.app",
-  projectId: "dalton-raeume",
-  storageBucket: "dalton-raeume.firebasestorage.app",
-  messagingSenderId: "71955457444",
-  appId: "1:71955457444:web:3ed92c467ad8f5de604d31"
-};
-
+  // 1) Firebase-Zugangsdaten (Projekt „dalton-raeume“, Datenbank in Belgien/europe-west1).
+  //    Steht hier null, läuft das Tool im DEMO-MODUS (nur auf einem Gerät).
+  firebase: {
+    apiKey: "AIzaSyAlZ19w-YnlItTiuzrZOjVDBL2xZHIgqS4",
+    authDomain: "dalton-raeume.firebaseapp.com",
+    databaseURL: "https://dalton-raeume-default-rtdb.europe-west1.firebasedatabase.app",
+    projectId: "dalton-raeume",
+    storageBucket: "dalton-raeume.firebasestorage.app",
+    messagingSenderId: "71955457444",
+    appId: "1:71955457444:web:3ed92c467ad8f5de604d31"
+  },
 
   // 2) Lehrer-PIN für die Eingabeseite. UNBEDINGT ändern!
   pin: "1234",

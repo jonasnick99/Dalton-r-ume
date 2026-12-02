@@ -65,6 +65,29 @@
 </style>
 </head>
 <body>
+<script>
+  // Fehler sichtbar machen, statt eine leere Seite zu zeigen (nur der erste Fehler = die Ursache)
+  window.daltonFehler = function (text) {
+    if (document.getElementById("fehlerbox")) return;
+    var box = document.createElement("div");
+    box.id = "fehlerbox";
+    box.style.cssText = "position:fixed;left:16px;right:16px;top:16px;z-index:99;background:#b42318;color:#fff;" +
+      "padding:16px 20px;border-radius:10px;font:18px/1.45 system-ui,sans-serif;box-shadow:0 4px 20px rgba(0,0,0,.4)";
+    var t = document.createElement("b"); t.textContent = "Die Seite kann nicht starten";
+    var z = document.createElement("div"); z.textContent = text;
+    box.appendChild(t); box.appendChild(z);
+    (document.body || document.documentElement).appendChild(box);
+  };
+  window.addEventListener("error", function (e) {
+    if (e.message === "Script error.") return; // Browser verbirgt Details (z. B. bei Doppelklick-Öffnen) – klare Meldung folgt
+    var datei = (e.filename || "").split("/").pop();
+    if (datei === "config.js")
+      daltonFehler("Tippfehler in config.js, Zeile " + e.lineno + " (" + e.message + "). Meist fehlt ein Komma oder eine Klammer, " +
+        "oder „const firebaseConfig =“ bzw. „;“ wurde mitkopiert.");
+    else
+      daltonFehler((e.error && e.error.message) || e.message);
+  });
+</script>
 <header>
   <h1>Dalton-Räume</h1>
   <div class="legende">
