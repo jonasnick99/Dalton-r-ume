@@ -1,0 +1,18 @@
+{
+  "rules": {
+    "raeume": {
+      ".read": true,
+      "$nr": {
+        ".write": "$nr.matches(/^[0-9A-Za-z-]{1,12}$/)",
+        ".validate": "newData.hasChildren(['status', 'zeit', 'bis'])",
+        "status": { ".validate": "newData.val() === 'gruen' || newData.val() === 'gelb' || newData.val() === 'rot'" },
+        "zeit": { ".validate": "newData.isNumber()" },
+        "bis": { ".validate": "newData.isNumber() && newData.val() <= now + 6 * 3600 * 1000" },
+        "lehrer": { ".validate": "newData.isString() && newData.val().length <= 25" },
+        "fach": { ".validate": "newData.isString() && newData.val().length <= 25" },
+        "hinweis": { ".validate": "newData.isString() && newData.val().length <= 60" },
+        "$anderes": { ".validate": false }
+      }
+    }
+  }
+}

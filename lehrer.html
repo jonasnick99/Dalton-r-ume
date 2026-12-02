@@ -1,0 +1,211 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dalton Raum schalten</title>
+<style>
+  :root { --bg: #f4f6f8; --panel: #fff; --text: #1b1f24; --muted: #667085; --linie: #d0d5dd;
+    --gruen: #1f9d55; --gelb: #f2c94c; --rot: #d64545; --akzent: #2b59c3; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  .wrap { max-width: 760px; margin: 0 auto; padding: 16px; }
+  h1 { font-size: 22px; margin: 4px 0 14px; }
+  .karte { background: var(--panel); border-radius: 14px; padding: 16px; box-shadow: 0 1px 3px rgba(0,0,0,.08); margin-bottom: 14px; }
+  input { font: inherit; font-size: 18px; padding: 10px 12px; width: 100%; border: 1px solid var(--linie); border-radius: 10px; background: #fff; color: var(--text); }
+  #pin { font-size: 28px; text-align: center; letter-spacing: .3em; }
+  label { display: block; font-size: 14px; color: var(--muted); margin: 12px 0 4px; }
+  button { font: inherit; cursor: pointer; border: none; border-radius: 10px; }
+  .primaer { background: var(--akzent); color: #fff; padding: 14px; width: 100%; font-size: 18px; margin-top: 10px; }
+  .fehler { color: var(--rot); margin-top: 8px; min-height: 1.2em; }
+  .tabs { display: flex; gap: 6px; margin-bottom: 12px; }
+  .tabs button { flex: 1; padding: 12px 4px; background: #e4e7ec; font-size: 16px; }
+  .tabs button.aktiv { background: var(--akzent); color: #fff; }
+  .reihe { display: grid; grid-template-columns: 46px repeat(4, 1fr); gap: 8px; margin-bottom: 8px; align-items: stretch; }
+  .reihe .og { color: var(--muted); font-size: 13px; display: flex; align-items: center; justify-content: center; }
+  .raum { padding: 10px 2px; font-size: 20px; font-weight: 700; border: 3px solid transparent; min-height: 58px; }
+  .raum small { display: block; font-size: 12px; font-weight: 500; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .raum small:empty { display: none; }
+  .raum.gewaehlt { border-color: var(--text); }
+  .gruen { background: var(--gruen); color: #fff; }
+  .gelb { background: var(--gelb); color: #1b1b1b; }
+  .rot { background: var(--rot); color: #fff; }
+  .zeile2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .zeile2 label { margin-top: 0; }
+  .zaehler { float: right; font-size: 12px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  .chips button { background: #e4e7ec; padding: 8px 12px; font-size: 14px; border-radius: 999px; }
+  .schalter { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 16px; }
+  .schalter button { padding: 22px 6px; font-size: 18px; font-weight: 700; border: 4px solid transparent; }
+  .schalter button.jetzt { border-color: var(--text); }
+  .schalter small { display: block; font-weight: 400; font-size: 12px; margin-top: 4px; }
+  .erklaer { color: var(--muted); font-size: 13px; margin-top: 8px; }
+  .info { color: var(--muted); font-size: 14px; margin-top: 10px; min-height: 1.2em; }
+  .verlassen { background: none; color: var(--rot); text-decoration: underline; padding: 8px 0; font-size: 14px; margin-top: 4px; }
+  .raumtitel { font-size: 30px; font-weight: 800; margin: 0 0 8px; }
+  .demo { background: #fef0c7; color: #7a2e0e; padding: 10px 12px; border-radius: 10px; margin-bottom: 14px; font-size: 14px; display: none; }
+  .versteckt { display: none; }
+  .extra { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+  .extra .raum { padding: 12px 14px; font-size: 16px; }
+  @media (max-width: 480px) { .zeile2 { grid-template-columns: 1fr; } .zeile2 > div + div label { margin-top: 12px; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Dalton-Raum schalten</h1>
+  <div class="demo" id="demo">DEMO-MODUS: Änderungen sind nur in diesem Browser sichtbar. Für den echten Betrieb Firebase in config.js eintragen.</div>
+
+  <div class="karte" id="login">
+    <label for="pin">Lehrer-PIN</label>
+    <input id="pin" type="password" inputmode="numeric" autocomplete="off">
+    <button class="primaer" id="loginBtn">Weiter</button>
+    <div class="fehler" id="fehler"></div>
+  </div>
+
+  <div id="app" class="versteckt">
+    <div class="karte">
+      <div class="tabs" id="tabs"></div>
+      <div id="raster"></div>
+      <div class="extra" id="extra"></div>
+    </div>
+
+    <div class="karte versteckt" id="steuerung">
+      <p class="raumtitel">Raum <span id="raumNr"></span></p>
+
+      <div class="zeile2">
+        <div>
+          <label for="lehrer">Lehrkraft</label>
+          <input id="lehrer" placeholder="Name oder Kürzel" autocomplete="off">
+        </div>
+        <div>
+          <label for="fach">Fach</label>
+          <input id="fach" list="faecherListe" placeholder="z. B. Mathematik" autocomplete="off">
+          <datalist id="faecherListe"></datalist>
+        </div>
+      </div>
+
+      <label for="notiz">Was geht hier, was nicht? <span class="zaehler" id="zaehler"></span></label>
+      <input id="notiz" placeholder="z. B. Stillarbeit, Fragen zu Mathe möglich" autocomplete="off">
+      <div class="chips" id="chips"></div>
+
+      <div class="schalter">
+        <button class="gruen" data-s="gruen">FREI<small>Platz vorhanden</small></button>
+        <button class="gelb" data-s="gelb">FAST VOLL<small>nur in dringenden Fällen</small></button>
+        <button class="rot" data-s="rot">VOLL<small>keine weiteren SuS</small></button>
+      </div>
+      <div class="erklaer">Eine Farbe antippen speichert Farbe <b>und</b> Angaben. Alles verschwindet am Ende der Dalton-Stunde automatisch.</div>
+      <div class="info" id="info"></div>
+      <button class="verlassen" id="verlassen">Raum verlassen – Eintrag jetzt löschen</button>
+    </div>
+  </div>
+</div>
+
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<script src="config.js"></script>
+<script src="gemeinsam.js"></script>
+<script>
+  const D = window.Dalton, C = D.C;
+  const $ = id => document.getElementById(id);
+  const merken = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
+  const holen = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
+
+  let daten = {}, gebaeude = Number(holen("dalton-gebaeude")) || C.gebaeude[0], gewaehlt = null;
+  if (D.DEMO) $("demo").style.display = "block";
+
+  // Felder vorbereiten
+  $("lehrer").maxLength = C.maxLehrkraft; $("fach").maxLength = C.maxFach; $("notiz").maxLength = C.maxHinweis;
+  (C.faecher || []).forEach(f => { const o = document.createElement("option"); o.value = f; $("faecherListe").appendChild(o); });
+  (C.hinweisVorschlaege || []).forEach(t => {
+    const b = document.createElement("button"); b.type = "button"; b.textContent = "+ " + t;
+    b.onclick = () => {
+      const alt = $("notiz").value.trim(), neu = alt ? alt + ", " + t : t;
+      if (neu.length <= C.maxHinweis) { $("notiz").value = neu; zaehlen(); }
+    };
+    $("chips").appendChild(b);
+  });
+  function zaehlen() { $("zaehler").textContent = $("notiz").value.length + " / " + C.maxHinweis; }
+  $("notiz").addEventListener("input", zaehlen);
+
+  // --- PIN ---
+  function starten() { $("login").classList.add("versteckt"); $("app").classList.remove("versteckt"); aufbauen(); }
+  if (holen("dalton-pin") === C.pin) starten();
+  $("loginBtn").onclick = () => {
+    if ($("pin").value === C.pin) { merken("dalton-pin", C.pin); starten(); }
+    else $("fehler").textContent = "PIN falsch.";
+  };
+  $("pin").addEventListener("keydown", e => { if (e.key === "Enter") $("loginBtn").click(); });
+
+  // --- Raumraster ---
+  function knopf(nr, titel) { return '<button class="raum" data-nr="' + nr + '">' + titel + '<small></small></button>'; }
+  function aufbauen() {
+    $("tabs").innerHTML = "";
+    C.gebaeude.forEach(g => {
+      const b = document.createElement("button");
+      b.textContent = C.gebaeudeNamen[g] || "Gebäude " + g;
+      b.className = g === gebaeude ? "aktiv" : "";
+      b.onclick = () => { gebaeude = g; merken("dalton-gebaeude", g); aufbauen(); };
+      $("tabs").appendChild(b);
+    });
+    let html = "";
+    [...C.stockwerke].reverse().forEach(s => {
+      html += '<div class="reihe"><div class="og">' + s + '. OG</div>';
+      for (let r = 1; r <= C.raeumeProStockwerk; r++) html += knopf("" + gebaeude + s + r, "" + gebaeude + s + r);
+      html += "</div>";
+    });
+    $("raster").innerHTML = html;
+    $("extra").innerHTML = (C.extraRaeume || []).map(x => knopf(x.nr, x.name || x.nr)).join("");
+    document.querySelectorAll("button.raum").forEach(b => b.onclick = () => waehlen(b.dataset.nr));
+    faerben();
+  }
+
+  // Raum wählen: Felder mit aktuellem Eintrag füllen, sonst mit den eigenen gemerkten Angaben
+  function waehlen(nr) {
+    gewaehlt = nr;
+    const e = daten[nr], a = D.angaben(e);
+    if (D.aktiv(e)) {
+      $("lehrer").value = a.lehrer; $("fach").value = a.fach; $("notiz").value = a.hinweis;
+    } else {
+      $("lehrer").value = holen("dalton-lehrer") || ""; $("fach").value = holen("dalton-fach") || ""; $("notiz").value = "";
+    }
+    zaehlen();
+    faerben();
+    $("steuerung").classList.remove("versteckt");
+    $("steuerung").scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+
+  function faerben() {
+    document.querySelectorAll("button.raum").forEach(b => {
+      const e = daten[b.dataset.nr], st = D.status(e);
+      b.className = "raum " + st + (b.dataset.nr === gewaehlt ? " gewaehlt" : "");
+      b.querySelector("small").textContent = D.angaben(e).lehrer;
+    });
+    if (!gewaehlt) return;
+    $("raumNr").textContent = gewaehlt;
+    const e = daten[gewaehlt], st = D.status(e);
+    document.querySelectorAll(".schalter button").forEach(b => b.classList.toggle("jetzt", D.aktiv(e) && b.dataset.s === st));
+    $("info").textContent = !D.aktiv(e)
+      ? "Aktuell: frei, keine Angaben."
+      : "Aktuell: " + D.TEXT[st].toLowerCase() + " (gespeichert " + D.uhr(e.zeit) + "). Wird um " + D.uhr(e.bis) + " automatisch zurückgesetzt.";
+  }
+
+  // Speichern über die drei Farbknöpfe
+  document.querySelectorAll(".schalter button").forEach(b => b.onclick = () => {
+    if (!gewaehlt) return;
+    const werte = { status: b.dataset.s, lehrer: $("lehrer").value, fach: $("fach").value, hinweis: $("notiz").value };
+    merken("dalton-lehrer", werte.lehrer.trim()); merken("dalton-fach", werte.fach.trim());
+    $("info").textContent = "Wird gespeichert …";
+    D.setzen(gewaehlt, werte).catch(err => { $("info").textContent = "Fehler beim Speichern: " + err.message; });
+  });
+
+  $("verlassen").onclick = () => {
+    if (!gewaehlt) return;
+    $("notiz").value = ""; zaehlen();
+    D.setzen(gewaehlt, null).catch(err => { $("info").textContent = "Fehler beim Löschen: " + err.message; });
+  };
+
+  D.beobachten(d => { daten = d; faerben(); });
+  setInterval(faerben, 15000);
+</script>
+</body>
+</html>
