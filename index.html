@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dalton Raumanzeige</title>
+<style>
+  :root {
+    --bg: #11151c; --panel: #1a2029; --text: #f2f4f7; --muted: #9aa4b2;
+    --gruen: #1f9d55; --gelb: #f2c94c; --rot: #d64545;
+    /* Grundeinheit = 1 % der KURZEN Bildschirmseite -> Schrift passt quer und hoch */
+    --u: min(1vh, 1vw);
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; overflow: hidden; }
+  body { display: flex; flex-direction: column; padding: calc(var(--u) * 1.2); gap: calc(var(--u) * 1.2); }
+  header { display: flex; align-items: center; justify-content: space-between; gap: calc(var(--u) * 2); }
+  h1 { margin: 0; font-size: calc(var(--u) * 3.2); letter-spacing: .02em; }
+  .uhr { font-size: calc(var(--u) * 4.2); font-weight: 700; font-variant-numeric: tabular-nums; }
+  .legende { display: flex; gap: calc(var(--u) * 2.4); font-size: calc(var(--u) * 2.1); flex-wrap: wrap; }
+  .legende span { display: inline-flex; align-items: center; gap: calc(var(--u) * .8); }
+  .punkt { width: calc(var(--u) * 2.2); height: calc(var(--u) * 2.2); border-radius: 4px; display: inline-block; flex: none; }
+  main { flex: 1; display: grid; grid-template-columns: repeat(4, 1fr); grid-template-rows: 1fr;
+    gap: calc(var(--u) * 1.4); min-height: 0; }
+  .gebaeude { background: var(--panel); border-radius: 12px; padding: calc(var(--u) * 1); display: flex; flex-direction: column;
+    gap: calc(var(--u) * .8); min-height: 0; }
+  .gebaeude h2 { margin: 0; text-align: center; font-size: calc(var(--u) * 2.6); color: var(--muted); }
+  .stock { flex: 1; display: grid; grid-template-columns: calc(var(--u) * 4.5) repeat(4, 1fr); gap: calc(var(--u) * .8); min-height: 0; }
+  .stock .snr { display: flex; align-items: center; justify-content: center; color: var(--muted); font-size: calc(var(--u) * 1.5); white-space: nowrap; }
+  .raum { border-radius: 8px; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    font-weight: 700; transition: background .4s; min-height: 0; min-width: 0; overflow: hidden; text-align: center; }
+  .raum .nr { font-size: calc(var(--u) * 3.7); line-height: 1; }
+  .raum .st { font-size: calc(var(--u) * 1.6); letter-spacing: .03em; margin-top: calc(var(--u) * .4); line-height: 1.1; padding: 0 2px; }
+  .raum .seit { font-size: calc(var(--u) * 1.3); font-weight: 400; opacity: .85; white-space: nowrap; }
+  /* Angaben der Lehrkraft: Wer + Fach (fett), darunter der Hinweis; lange Texte werden gekürzt (…) */
+  .raum .wer, .raum .notiz { width: 100%; padding: 0 calc(var(--u) * .4); line-height: 1.15; hyphens: auto; overflow-wrap: break-word;
+    display: -webkit-box; -webkit-box-orient: vertical; overflow: hidden; }
+  .raum .wer { font-size: calc(var(--u) * 1.3); margin-top: calc(var(--u) * .6); -webkit-line-clamp: 2; }
+  .raum .notiz { font-size: calc(var(--u) * 1.2); font-weight: 500; margin-top: calc(var(--u) * .3); -webkit-line-clamp: 3; }
+  .raum .wer:empty, .raum .notiz:empty, .raum .seit:empty { display: none; }
+  .gruen { background: var(--gruen); color: #fff; }
+  .gelb { background: var(--gelb); color: #1b1b1b; }
+  .rot { background: var(--rot); color: #fff; animation: puls 2.4s ease-in-out infinite; }
+  @keyframes puls { 50% { filter: brightness(1.18); } }
+  .extra { display: flex; gap: calc(var(--u) * .8); flex-wrap: wrap; }
+  .extra:empty { display: none; }
+  .extra .raum { padding: calc(var(--u) * .8) calc(var(--u) * 1.4); min-width: calc(var(--u) * 14); }
+  .extra .raum .nr { font-size: calc(var(--u) * 2.6); }
+  .hinweis { position: fixed; bottom: calc(var(--u) * 1); left: 50%; transform: translateX(-50%); background: #b54708; color: #fff;
+    padding: calc(var(--u) * .6) calc(var(--u) * 1.2); border-radius: 8px; font-size: calc(var(--u) * 1.8); display: none; }
+
+  /* HOCHFORMAT: Gebäude im 2x2-Raster, Kopfzeile darf umbrechen.
+     Greift automatisch, auch wenn der Monitor im Betrieb gedreht wird. */
+  @media (orientation: portrait) {
+    main { grid-template-columns: repeat(2, 1fr); grid-template-rows: repeat(2, 1fr); }
+    header { flex-wrap: wrap; }
+    .legende { order: 3; width: 100%; }
+    .raum .nr { font-size: calc(var(--u) * 4.4); }
+    .raum .st { font-size: calc(var(--u) * 1.9); }
+    .raum .seit { font-size: calc(var(--u) * 1.6); }
+    .raum .wer { font-size: calc(var(--u) * 1.7); }
+    .raum .notiz { font-size: calc(var(--u) * 1.55); }
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>Dalton-Räume</h1>
+  <div class="legende">
+    <span><i class="punkt" style="background:var(--gruen)"></i>Frei</span>
+    <span><i class="punkt" style="background:var(--gelb)"></i>Fast voll – nur in dringenden Fällen dazukommen</span>
+    <span><i class="punkt" style="background:var(--rot)"></i>Voll – bitte anderen Raum wählen</span>
+  </div>
+  <div class="uhr" id="uhr">--:--</div>
+</header>
+<main id="plan"></main>
+<div class="extra" id="extra"></div>
+<div class="hinweis" id="hinweis"></div>
+
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<script src="config.js"></script>
+<script src="gemeinsam.js"></script>
+<script>
+  const D = window.Dalton, C = D.C;
+  let daten = {};
+
+  // Eine Raum-Kachel (Texte der Lehrkräfte werden später nur per textContent eingesetzt -> kein HTML möglich)
+  const kachel = (nr, titel) => '<div class="raum gruen" id="r' + nr + '"><div class="nr">' + titel +
+    '</div><div class="st">FREI</div><div class="wer"></div><div class="notiz"></div><div class="seit"></div></div>';
+
+  // Raster aufbauen: oberstes Stockwerk oben
+  const plan = document.getElementById("plan");
+  C.gebaeude.forEach(g => {
+    const box = document.createElement("section");
+    box.className = "gebaeude";
+    box.innerHTML = "<h2>" + (C.gebaeudeNamen[g] || "Gebäude " + g) + "</h2>";
+    [...C.stockwerke].reverse().forEach(s => {
+      const reihe = document.createElement("div");
+      reihe.className = "stock";
+      reihe.innerHTML = '<div class="snr">' + s + '. OG</div>';
+      for (let r = 1; r <= C.raeumeProStockwerk; r++) {
+        const nr = "" + g + s + r;
+        reihe.insertAdjacentHTML("beforeend", kachel(nr, nr));
+      }
+      box.appendChild(reihe);
+    });
+    plan.appendChild(box);
+  });
+  const extra = document.getElementById("extra");
+  (C.extraRaeume || []).forEach(x => extra.insertAdjacentHTML("beforeend", kachel(x.nr, x.name || x.nr)));
+
+  function zeichnen() {
+    D.alleRaeume().forEach(r => {
+      const el = document.getElementById("r" + r.nr);
+      if (!el) return;
+      const e = daten[r.nr], st = D.status(e);
+      el.className = "raum " + st;
+      el.querySelector(".st").textContent = D.TEXT[st];
+      const a = D.angaben(e);
+      // „seit …“ nur ohne Hinweistext – der Hinweis ist wichtiger und braucht den Platz
+      el.querySelector(".seit").textContent = st === "gruen" || a.hinweis ? "" : "seit " + D.uhr(e.zeit);
+      el.querySelector(".wer").textContent = [a.lehrer, a.fach].filter(Boolean).join(" · ");
+      el.querySelector(".notiz").textContent = a.hinweis;
+    });
+  }
+
+  D.beobachten(d => { daten = d; zeichnen(); });
+
+  const hinweis = document.getElementById("hinweis");
+  if (D.DEMO) { hinweis.style.display = "block"; hinweis.textContent = "DEMO-MODUS – noch nicht mit Firebase verbunden (siehe ANLEITUNG.md)"; }
+  else D.verbindung(ok => { hinweis.style.display = ok ? "none" : "block"; hinweis.textContent = "Keine Verbindung – Anzeige evtl. nicht aktuell"; });
+
+  // Uhr + Ablauf prüfen
+  function tick() {
+    document.getElementById("uhr").textContent = new Date().toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" });
+    zeichnen();
+  }
+  tick(); setInterval(tick, 10000);
+
+  // Sicherheitsnetz: Monitore laden alle 6 Stunden neu (falls etwas hängt)
+  setTimeout(() => location.reload(), 6 * 3600 * 1000);
+</script>
+</body>
+</html>
