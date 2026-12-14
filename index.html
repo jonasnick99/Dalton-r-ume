@@ -6,61 +6,151 @@
 <title>Dalton Raumanzeige</title>
 <style>
   :root {
-    --bg: #11151c; --panel: #1a2029; --text: #f2f4f7; --muted: #9aa4b2;
+    --bg: #11151c; --panel: #1d242e; --text: #f2f4f7; --muted: #9aa4b2;
     --gruen: #1f9d55; --gelb: #f2c94c; --rot: #d64545;
-    /* Grundeinheit = 1 % der KURZEN Bildschirmseite -> Schrift passt quer und hoch */
+    --dalton: #8b5cf6; --dalton-hell: #c4b5fd;   /* Lila; --dalton wird aus config.js überschrieben */
+    /* Beton-Töne der Gebäude (wie im Luftbild: graue Fassaden, helle Attika, Kiesdach) */
+    --fassade: #737980; --seite: #4b5157; --seite-fenster: #343a40;
+    --dach: #9a9fa4; --dach-tief: #686d73; --attika: #cfd3d7; --lisene: #5a6066;
+    /* Grundeinheit = 1 % der KURZEN Bildschirmseite -> passt quer und hoch */
     --u: min(1vh, 1vw);
   }
   * { box-sizing: border-box; }
   html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
     font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; overflow: hidden; }
-  body { display: flex; flex-direction: column; padding: calc(var(--u) * 1.2); gap: calc(var(--u) * 1.2); }
+  body { display: flex; flex-direction: column; padding: calc(var(--u) * 1.2); gap: calc(var(--u) * 1); }
+
+  /* ---------- Kopfzeile ---------- */
   header { display: flex; align-items: center; justify-content: space-between; gap: calc(var(--u) * 2); }
-  h1 { margin: 0; font-size: calc(var(--u) * 3.2); letter-spacing: .02em; }
-  .uhr { font-size: calc(var(--u) * 4.2); font-weight: 700; font-variant-numeric: tabular-nums; }
-  .legende { display: flex; gap: calc(var(--u) * 2.4); font-size: calc(var(--u) * 2.1); flex-wrap: wrap; }
+  h1 { margin: 0; font-size: calc(var(--u) * 3.2); letter-spacing: .02em; white-space: nowrap; }
+  .legende { display: flex; gap: calc(var(--u) * 2.4); font-size: calc(var(--u) * 2); flex-wrap: wrap; }
   .legende span { display: inline-flex; align-items: center; gap: calc(var(--u) * .8); }
   .punkt { width: calc(var(--u) * 2.2); height: calc(var(--u) * 2.2); border-radius: 4px; display: inline-block; flex: none; }
-  main { flex: 1; display: grid; grid-template-columns: repeat(4, 1fr); grid-template-rows: 1fr;
-    gap: calc(var(--u) * 1.4); min-height: 0; }
-  .gebaeude { background: var(--panel); border-radius: 12px; padding: calc(var(--u) * 1); display: flex; flex-direction: column;
-    gap: calc(var(--u) * .8); min-height: 0; }
-  .gebaeude h2 { margin: 0; text-align: center; font-size: calc(var(--u) * 2.6); color: var(--muted); }
-  .stock { flex: 1; display: grid; grid-template-columns: calc(var(--u) * 4.5) repeat(4, 1fr); gap: calc(var(--u) * .8); min-height: 0; }
-  .stock .snr { display: flex; align-items: center; justify-content: center; color: var(--muted); font-size: calc(var(--u) * 1.5); white-space: nowrap; }
-  .raum { border-radius: 8px; display: flex; flex-direction: column; align-items: center; justify-content: center;
-    font-weight: 700; transition: background .4s; min-height: 0; min-width: 0; overflow: hidden; text-align: center; }
-  .raum .nr { font-size: calc(var(--u) * 3.7); line-height: 1; }
-  .raum .st { font-size: calc(var(--u) * 1.6); letter-spacing: .03em; margin-top: calc(var(--u) * .4); line-height: 1.1; padding: 0 2px; }
+  .zeitinfo { text-align: right; line-height: 1.1; }
+  .uhr { font-size: calc(var(--u) * 4.2); font-weight: 700; font-variant-numeric: tabular-nums; }
+  .dinfo { font-size: calc(var(--u) * 1.6); color: var(--muted); white-space: nowrap; }
+  .dinfo.laeuft { color: var(--dalton-hell); font-weight: 700; }
+
+  /* ---------- Hauptbereich: Zeitleiste + Gebäude ---------- */
+  .haupt { flex: 1; display: flex; flex-direction: column; gap: calc(var(--u) * 1.6); min-height: 0; }
+
+  /* Zeitleiste (quer: waagerecht oben) – Positionen kommen als --p (Start) und --l (Länge), Werte 0..1 */
+  .zeitleiste { position: relative; flex: none; height: calc(var(--u) * 6.4); }
+  .zl-innen { position: absolute; inset: 0 calc(var(--u) * 2.4); }
+  .zl-spur { position: absolute; left: 0; right: 0; bottom: 0; height: calc(var(--u) * 3.2);
+    background: var(--panel); border-radius: calc(var(--u) * .8); overflow: hidden; }
+  .zl-std { position: absolute; left: calc(var(--p) * 100%); top: 0; bottom: 0; width: 0; }
+  .zl-std b { position: absolute; top: 0; left: 0; transform: translateX(-50%); font-size: calc(var(--u) * 1.5);
+    color: var(--muted); font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .zl-std i { position: absolute; bottom: 0; left: 0; width: 1px; height: calc(var(--u) * 3.2); background: rgba(255,255,255,.14); }
+  .zl-dalton, .zl-fach { position: absolute; top: 0; bottom: 0; left: calc(var(--p) * 100%); width: calc(var(--l) * 100%);
+    display: flex; align-items: center; justify-content: center; overflow: hidden;
+    font-size: calc(var(--u) * 1.45); font-weight: 800; white-space: nowrap; letter-spacing: .03em; }
+  .zl-dalton { color: #fff; text-shadow: 0 1px 2px rgba(0,0,0,.35);
+    background: repeating-linear-gradient(135deg, rgba(255,255,255,.12) 0 calc(var(--u) * .8), transparent calc(var(--u) * .8) calc(var(--u) * 1.6)), var(--dalton); }
+  .zl-fach { color: #aab3be; background: #2b333e; border-left: 1px solid #3a4350; border-right: 1px solid #3a4350; font-weight: 700; }
+  .zl-dalton.aktiv { box-shadow: inset 0 0 0 calc(var(--u) * .3) #fff; }
+  .zl-dalton.vorbei, .zl-fach.vorbei { opacity: .4; }
+  .zl-vorbei { position: absolute; top: 0; bottom: 0; left: 0; width: calc(var(--p) * 100%); background: rgba(8,10,14,.55); }
+  .zl-jetzt { position: absolute; left: calc(var(--p) * 100%); bottom: calc(var(--u) * -.6); height: calc(var(--u) * 4.4); width: 0; }
+  .zl-jetzt::before { content: ""; position: absolute; left: calc(var(--u) * -.2); top: 0; bottom: 0; width: calc(var(--u) * .4);
+    background: #fff; border-radius: 2px; box-shadow: 0 0 calc(var(--u) * .8) rgba(255,255,255,.8); }
+  .zl-jetzt::after { content: ""; position: absolute; left: calc(var(--u) * -.8); top: calc(var(--u) * -.6);
+    border: calc(var(--u) * .8) solid transparent; border-top-color: #fff; }
+  .zl-jetzt[hidden] { display: none; }
+  .nur-quer { display: inline; }
+
+  /* ---------- Gebäude in 3D (Schrägbild: Front unverzerrt, Dach + Seite nach hinten rechts) ---------- */
+  main { position: relative; flex: 1; display: grid; grid-template-columns: repeat(4, 1fr); grid-template-rows: 1fr;
+    gap: calc(var(--u) * 2.2); min-height: 0; min-width: 0; padding-bottom: calc(var(--u) * 1.2); }
+  .bau { --d: calc(var(--u) * 3.4); position: relative; isolation: isolate; min-height: 0; min-width: 0;
+    padding: var(--d) var(--d) 0 0; }
+  /* Schatten auf dem Boden */
+  .bau::after { content: ""; position: absolute; z-index: -1; left: 2%; right: -2%; bottom: calc(var(--u) * -1.4); height: calc(var(--u) * 3);
+    background: radial-gradient(ellipse at 45% 40%, rgba(0,0,0,.65), transparent 70%); }
+  /* Dach: um -45° geschert, dadurch Parallelogramm über der Front */
+  .dach { position: absolute; top: 0; left: 0; right: var(--d); height: var(--d); transform-origin: 0 100%; transform: skewX(-45deg); }
+  .dach svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  .dach .tief { fill: var(--dach-tief); }
+  .dach .kreuz { fill: var(--dach); stroke: var(--attika); stroke-width: 2.5; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
+  .bau-name { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%) skewX(45deg);
+    background: rgba(17,21,28,.82); color: #fff; font-weight: 800; font-size: calc(var(--u) * 2.1); line-height: 1;
+    padding: calc(var(--u) * .35) calc(var(--u) * 1.2); border-radius: calc(var(--u) * .5); white-space: nowrap; letter-spacing: .03em; }
+  /* Seitenwand: um -45° vertikal geschert, mit Fensterbändern je Etage */
+  .seite { position: absolute; right: 0; top: var(--d); bottom: 0; width: var(--d); transform-origin: 0 0; transform: skewY(-45deg);
+    background: var(--seite); display: flex; flex-direction: column; gap: calc(var(--u) * .7); padding: calc(var(--u) * .7) calc(var(--u) * .6); }
+  .seite i { flex: 1; background: linear-gradient(90deg, var(--seite-fenster), #3d444b); border-radius: 2px; }
+  /* Front: Etagen x Räume, dazwischen Lisenen (angedeutete Kreuzform) */
+  .front { position: relative; height: 100%; background: linear-gradient(180deg, #7b8188, var(--fassade) 40%, #686e75);
+    display: grid; gap: calc(var(--u) * .7); padding: calc(var(--u) * .7); box-shadow: inset 0 calc(var(--u) * .25) 0 var(--attika); }
+  .enr { display: flex; align-items: center; justify-content: center; color: #e6e9ec; font-weight: 800;
+    font-size: calc(var(--u) * 1.6); text-shadow: 0 1px 2px rgba(0,0,0,.6); white-space: nowrap; }
+  .enr.text { writing-mode: vertical-rl; transform: rotate(180deg); }
+  .lisene { grid-row: 1 / -1; background: linear-gradient(90deg, var(--lisene), #50565c); border-radius: 2px;
+    box-shadow: inset calc(var(--u) * -.25) 0 0 rgba(0,0,0,.25); }
+
+  /* ---------- Raum-Kacheln (Fenster) ---------- */
+  .raum { border-radius: calc(var(--u) * .5); display: flex; flex-direction: column; align-items: center; justify-content: center;
+    font-weight: 700; transition: background-color .4s; min-height: 0; min-width: 0; overflow: hidden; text-align: center;
+    background-image: linear-gradient(180deg, rgba(255,255,255,.18), rgba(255,255,255,0) 45%);
+    box-shadow: inset 0 0 0 1px rgba(0,0,0,.25), inset 0 calc(var(--u) * -.4) calc(var(--u) * .8) rgba(0,0,0,.18); }
+  .raum .nr { font-size: calc(var(--u) * 3.3); line-height: 1; }
+  .raum .st { font-size: calc(var(--u) * 1.55); letter-spacing: .03em; margin-top: calc(var(--u) * .4); line-height: 1.1; padding: 0 2px; }
   .raum .seit { font-size: calc(var(--u) * 1.3); font-weight: 400; opacity: .85; white-space: nowrap; }
   /* Angaben der Lehrkraft: Wer + Fach (fett), darunter der Hinweis; lange Texte werden gekürzt (…) */
   .raum .wer, .raum .notiz { width: 100%; padding: 0 calc(var(--u) * .4); line-height: 1.15; hyphens: auto; overflow-wrap: break-word;
     display: -webkit-box; -webkit-box-orient: vertical; overflow: hidden; }
-  .raum .wer { font-size: calc(var(--u) * 1.3); margin-top: calc(var(--u) * .6); -webkit-line-clamp: 2; }
+  .raum .wer { font-size: calc(var(--u) * 1.3); margin-top: calc(var(--u) * .5); -webkit-line-clamp: 2; }
   .raum .notiz { font-size: calc(var(--u) * 1.2); font-weight: 500; margin-top: calc(var(--u) * .3); -webkit-line-clamp: 3; }
   .raum .wer:empty, .raum .notiz:empty, .raum .seit:empty { display: none; }
-  .gruen { background: var(--gruen); color: #fff; }
-  .gelb { background: var(--gelb); color: #1b1b1b; }
-  .rot { background: var(--rot); color: #fff; animation: puls 2.4s ease-in-out infinite; }
-  @keyframes puls { 50% { filter: brightness(1.18); } }
+  .gruen { background-color: var(--gruen); color: #fff; }
+  .gelb { background-color: var(--gelb); color: #1b1b1b; }
+  .rot { background-color: var(--rot); color: #fff; animation: puls 2.4s ease-in-out infinite; }
+  @keyframes puls { 50% { filter: brightness(1.2); } }
+
+  /* Außerhalb der Dalton-Zeit: alle Räume grau, Hinweis in der Mitte */
+  .ausser-dalton .raum { background-color: #535a63; color: #b9c0c8; animation: none;
+    background-image: linear-gradient(180deg, rgba(255,255,255,.08), rgba(255,255,255,0) 45%); }
+  .ausser-dalton .raum .st, .ausser-dalton .raum .wer, .ausser-dalton .raum .notiz, .ausser-dalton .raum .seit { display: none; }
+  .pause-banner { display: none; position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 3;
+    background: rgba(17,21,28,.94); border: calc(var(--u) * .35) solid var(--dalton); border-radius: calc(var(--u) * 1.6);
+    padding: calc(var(--u) * 2) calc(var(--u) * 4); text-align: center; box-shadow: 0 calc(var(--u) * 1) calc(var(--u) * 4) rgba(0,0,0,.6);
+    max-width: 90%; }
+  .ausser-dalton .pause-banner { display: block; }
+  .pause-banner b { display: block; font-size: calc(var(--u) * 4.4); line-height: 1.15; }
+  .pause-banner span { display: block; margin-top: calc(var(--u) * .8); font-size: calc(var(--u) * 2.4); color: var(--dalton-hell); font-weight: 700; }
   .extra { display: flex; gap: calc(var(--u) * .8); flex-wrap: wrap; }
   .extra:empty { display: none; }
   .extra .raum { padding: calc(var(--u) * .8) calc(var(--u) * 1.4); min-width: calc(var(--u) * 14); }
   .extra .raum .nr { font-size: calc(var(--u) * 2.6); }
-  .hinweis { position: fixed; bottom: calc(var(--u) * 1); left: 50%; transform: translateX(-50%); background: #b54708; color: #fff;
+  .hinweis { position: fixed; bottom: calc(var(--u) * 1); left: 50%; transform: translateX(-50%); background: #b54708; color: #fff; z-index: 5;
     padding: calc(var(--u) * .6) calc(var(--u) * 1.2); border-radius: 8px; font-size: calc(var(--u) * 1.8); display: none; }
 
-  /* HOCHFORMAT: Gebäude im 2x2-Raster, Kopfzeile darf umbrechen.
+  /* ---------- HOCHFORMAT: Zeitleiste senkrecht links, Gebäude 2 x 2 ----------
      Greift automatisch, auch wenn der Monitor im Betrieb gedreht wird. */
   @media (orientation: portrait) {
-    main { grid-template-columns: repeat(2, 1fr); grid-template-rows: repeat(2, 1fr); }
     header { flex-wrap: wrap; }
     .legende { order: 3; width: 100%; }
-    .raum .nr { font-size: calc(var(--u) * 4.4); }
-    .raum .st { font-size: calc(var(--u) * 1.9); }
-    .raum .seit { font-size: calc(var(--u) * 1.6); }
-    .raum .wer { font-size: calc(var(--u) * 1.7); }
-    .raum .notiz { font-size: calc(var(--u) * 1.55); }
+    .haupt { flex-direction: row; }
+    .zeitleiste { height: auto; width: calc(var(--u) * 8.6); }
+    .zl-innen { inset: calc(var(--u) * 1.4) 0; }
+    .zl-spur { left: auto; right: 0; top: 0; bottom: 0; width: calc(var(--u) * 3.2); height: auto; }
+    .zl-std { left: 0; right: 0; top: calc(var(--p) * 100%); bottom: auto; width: auto; height: 0; }
+    .zl-std b { left: 0; top: 0; transform: translateY(-50%); }
+    .zl-std i { left: auto; right: 0; bottom: auto; top: 0; height: 1px; width: calc(var(--u) * 3.2); }
+    .zl-dalton, .zl-fach { left: 0; right: 0; width: auto; top: calc(var(--p) * 100%); bottom: auto; height: calc(var(--l) * 100%);
+      writing-mode: vertical-rl; }
+    .zl-vorbei { left: 0; right: 0; width: auto; top: 0; bottom: auto; height: calc(var(--p) * 100%); }
+    .zl-jetzt { left: auto; right: calc(var(--u) * -.6); bottom: auto; top: calc(var(--p) * 100%); width: calc(var(--u) * 4.4); height: 0; }
+    .zl-jetzt::before { left: 0; right: 0; top: calc(var(--u) * -.2); bottom: auto; width: auto; height: calc(var(--u) * .4); }
+    .zl-jetzt::after { left: calc(var(--u) * -.6); top: calc(var(--u) * -.8); border-top-color: transparent; border-left-color: #fff; }
+    .nur-quer { display: none; }
+    main { grid-template-columns: repeat(2, 1fr); grid-template-rows: repeat(2, 1fr); row-gap: calc(var(--u) * 3); }
+    .raum .nr { font-size: calc(var(--u) * 3.5); }
+    .raum .st { font-size: calc(var(--u) * 1.7); }
+    .raum .seit { font-size: calc(var(--u) * 1.5); }
+    .raum .wer { font-size: calc(var(--u) * 1.55); }
+    .raum .notiz { font-size: calc(var(--u) * 1.45); }
   }
 </style>
 </head>
@@ -95,9 +185,12 @@
     <span><i class="punkt" style="background:var(--gelb)"></i>Fast voll – nur in dringenden Fällen dazukommen</span>
     <span><i class="punkt" style="background:var(--rot)"></i>Voll – bitte anderen Raum wählen</span>
   </div>
-  <div class="uhr" id="uhr">--:--</div>
+  <div class="zeitinfo"><div class="uhr" id="uhr">--:--</div><div class="dinfo" id="dinfo"></div></div>
 </header>
-<main id="plan"></main>
+<div class="haupt">
+  <div class="zeitleiste"><div class="zl-innen" id="zeitleiste"></div></div>
+  <main id="plan"><div class="pause-banner" id="pause"><b id="pauseTitel"></b><span id="pauseText"></span></div></main>
+</div>
 <div class="extra" id="extra"></div>
 <div class="hinweis" id="hinweis"></div>
 
@@ -107,31 +200,41 @@
 <script src="gemeinsam.js"></script>
 <script>
   const D = window.Dalton, C = D.C;
+  const $ = id => document.getElementById(id);
   let daten = {};
+  if (C.daltonFarbe) document.documentElement.style.setProperty("--dalton", C.daltonFarbe);
 
   // Eine Raum-Kachel (Texte der Lehrkräfte werden später nur per textContent eingesetzt -> kein HTML möglich)
-  const kachel = (nr, titel) => '<div class="raum gruen" id="r' + nr + '"><div class="nr">' + titel +
-    '</div><div class="st">FREI</div><div class="wer"></div><div class="notiz"></div><div class="seit"></div></div>';
+  const kachel = (nr, titel, stil) => '<div class="raum gruen" id="r' + nr + '"' + (stil ? ' style="' + stil + '"' : "") +
+    '><div class="nr">' + titel + '</div><div class="st">FREI</div><div class="wer"></div><div class="notiz"></div><div class="seit"></div></div>';
 
-  // Raster aufbauen: oberstes Stockwerk oben
-  const plan = document.getElementById("plan");
+  // ---------- Gebäude als 3D-Block aufbauen ----------
+  const n = C.raeumeProStockwerk, etagen = [...C.stockwerke].reverse();   // oberstes Stockwerk oben
+  // Spalten: Etagen-Nr | Räume, bei 4 Räumen mit Lisenen nach Raum 1 und 3 (Kreuzform andeuten)
+  const L = "calc(var(--u) * .75)";
+  const spalten = n === 4 ? ["calc(var(--u) * 2)", "1fr", L, "1fr", "1fr", L, "1fr"] : ["calc(var(--u) * 2)"].concat(Array(n).fill("1fr"));
+  const raumSpalte = r => n === 4 ? [0, 2, 4, 5, 7][r] : r + 1;
+  // Dach als Kreuz (Ecken tiefer), Umriss = helle Attika
+  const dachSvg = '<svg viewBox="0 0 100 10" preserveAspectRatio="none" aria-hidden="true"><rect class="tief" width="100" height="10"/>' +
+    '<path class="kreuz" d="M20 .6H80V3H99.4V7H80V9.4H20V7H.6V3H20Z"/></svg>';
+
+  const plan = $("plan");
   C.gebaeude.forEach(g => {
-    const box = document.createElement("section");
-    box.className = "gebaeude";
-    box.innerHTML = "<h2>" + (C.gebaeudeNamen[g] || "Gebäude " + g) + "</h2>";
-    [...C.stockwerke].reverse().forEach(s => {
-      const reihe = document.createElement("div");
-      reihe.className = "stock";
-      reihe.innerHTML = '<div class="snr">' + s + '. OG</div>';
-      for (let r = 1; r <= C.raeumeProStockwerk; r++) {
-        const nr = "" + g + s + r;
-        reihe.insertAdjacentHTML("beforeend", kachel(nr, nr));
-      }
-      box.appendChild(reihe);
+    let front = "";
+    etagen.forEach((s, i) => {
+      front += '<div class="enr' + (C.stockwerkNamen ? ' text' : '') + '" style="grid-row:' + (i + 1) + ';grid-column:1">' + (C.stockwerkNamen ? D.stockName(s) : s) + '</div>';
+      for (let r = 1; r <= n; r++) front += kachel("" + g + s + r, "" + g + s + r, "grid-row:" + (i + 1) + ";grid-column:" + raumSpalte(r));
     });
-    plan.appendChild(box);
+    if (n === 4) front += '<i class="lisene" style="grid-column:3"></i><i class="lisene" style="grid-column:6"></i>';
+    const bau = document.createElement("section");
+    bau.className = "bau";
+    bau.innerHTML = '<div class="dach">' + dachSvg + '<span class="bau-name"></span></div>' +
+      '<div class="seite">' + etagen.map(() => "<i></i>").join("") + '</div>' +
+      '<div class="front" style="grid-template-columns:' + spalten.join(" ") + ';grid-template-rows:repeat(' + etagen.length + ',1fr)">' + front + '</div>';
+    bau.querySelector(".bau-name").textContent = D.gebaeudeName(g);
+    plan.appendChild(bau);
   });
-  const extra = document.getElementById("extra");
+  const extra = $("extra");
   (C.extraRaeume || []).forEach(x => extra.insertAdjacentHTML("beforeend", kachel(x.nr, x.name || x.nr)));
 
   function zeichnen() {
@@ -149,15 +252,75 @@
     });
   }
 
+  // ---------- Zeitleiste ----------
+  const zl = C.zeitleiste || { von: "07:00", bis: "17:00" };
+  const zlVon = () => D.uhrzeitHeute(zl.von), zlBis = () => D.uhrzeitHeute(zl.bis);
+  const anteil = t => (t - zlVon()) / (zlBis() - zlVon());
+  function zeitleisteAufbauen() {
+    const box = $("zeitleiste");
+    let html = '<div class="zl-spur" id="zlSpur"><div class="zl-vorbei" id="zlVorbei" style="--p:0"></div>';
+    const phasen = D.daltonPhasen(), schluss = D.uhrzeitHeute(C.unterrichtsende || zl.bis);
+    // Fachunterricht: zwischen den Dalton-Zeiten und nach der letzten bis Unterrichtsende
+    phasen.forEach((ph, i) => {
+      const von = ph.ende, bis = i + 1 < phasen.length ? phasen[i + 1].beginn : schluss;
+      const p = Math.max(0, anteil(von)), l = Math.min(1, anteil(bis)) - p;
+      if (l > 0.01) html += '<div class="zl-fach" data-ende="' + bis + '" style="--p:' + p + ';--l:' + l + '">FACHUNTERRICHT</div>';
+    });
+    phasen.forEach((ph, i) => {
+      const p = Math.max(0, anteil(ph.beginn)), l = Math.min(1, anteil(ph.ende)) - p;
+      if (l <= 0) return;
+      html += '<div class="zl-dalton" id="zlD' + i + '" data-ende="' + ph.ende + '" style="--p:' + p + ';--l:' + l + '">DALTON<span class="nur-quer">&nbsp;' +
+        D.uhr(ph.beginn) + '–' + D.uhr(ph.ende) + '</span></div>';
+    });
+    html += '</div>';
+    const h0 = Number(zl.von.split(":")[0]), h1 = Number(zl.bis.split(":")[0]);
+    for (let h = h0; h <= h1; h++) {
+      const p = anteil(D.uhrzeitHeute(String(h).padStart(2, "0") + ":00"));
+      if (p < 0 || p > 1) continue;
+      html += '<div class="zl-std" style="--p:' + p + '"><b>' + h + '<span class="nur-quer">:00</span></b><i></i></div>';
+    }
+    html += '<div class="zl-jetzt" id="zlJetzt" hidden></div>';
+    box.innerHTML = html;
+  }
+  function zeitleisteAktualisieren() {
+    const jetzt = Date.now(), p = anteil(jetzt);
+    const marker = $("zlJetzt");
+    marker.hidden = p < 0 || p > 1;
+    marker.style.setProperty("--p", Math.min(1, Math.max(0, p)));
+    $("zlVorbei").style.setProperty("--p", Math.min(1, Math.max(0, p)));
+    // Info unter der Uhr: läuft gerade Dalton, oder wann ist die nächste?
+    const phasen = D.daltonPhasen(), info = $("dinfo");
+    const lauf = phasen.find(ph => jetzt >= ph.beginn && jetzt < ph.ende);
+    const naechste = phasen.find(ph => ph.beginn > jetzt);
+    phasen.forEach((ph, i) => { const el = $("zlD" + i); if (el) el.classList.toggle("aktiv", ph === lauf); });
+    document.querySelectorAll(".zl-dalton, .zl-fach").forEach(el => el.classList.toggle("vorbei", Number(el.dataset.ende) <= jetzt));
+    // Außerhalb der Dalton-Zeit: Räume ausgrauen + Hinweis
+    const grau = phasen.length > 0 && !lauf;
+    document.body.classList.toggle("ausser-dalton", grau);
+    if (grau) {
+      const erste = phasen[0];
+      $("pauseTitel").textContent = jetzt < erste.beginn ? "Noch keine Dalton-Zeit" : "Fachunterricht";
+      $("pauseText").textContent = naechste ? "Dalton-Räume wieder ab " + D.uhr(naechste.beginn) + " Uhr" : "Heute keine Dalton-Zeit mehr";
+      if (jetzt < erste.beginn) $("pauseText").textContent = "Dalton-Räume ab " + D.uhr(erste.beginn) + " Uhr";
+    }
+    if (lauf) { info.textContent = "Dalton bis " + D.uhr(lauf.ende) + " (noch " + Math.ceil((lauf.ende - jetzt) / 60000) + " Min.)"; info.className = "dinfo laeuft"; }
+    else if (naechste) { info.textContent = "Nächste Dalton-Zeit " + D.uhr(naechste.beginn); info.className = "dinfo"; }
+    else { info.textContent = "Dalton-Zeiten für heute vorbei"; info.className = "dinfo"; }
+  }
+  zeitleisteAufbauen();
+
   D.beobachten(d => { daten = d; zeichnen(); });
 
-  const hinweis = document.getElementById("hinweis");
+  const hinweis = $("hinweis");
   if (D.DEMO) { hinweis.style.display = "block"; hinweis.textContent = "DEMO-MODUS – noch nicht mit Firebase verbunden (siehe ANLEITUNG.md)"; }
   else D.verbindung(ok => { hinweis.style.display = ok ? "none" : "block"; hinweis.textContent = "Keine Verbindung – Anzeige evtl. nicht aktuell"; });
 
-  // Uhr + Ablauf prüfen
+  // Uhr, Zeitleiste und Ablauf prüfen
+  let tag = new Date().getDate();
   function tick() {
-    document.getElementById("uhr").textContent = new Date().toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" });
+    $("uhr").textContent = new Date().toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" });
+    if (new Date().getDate() !== tag) { tag = new Date().getDate(); zeitleisteAufbauen(); }  // neuer Tag
+    zeitleisteAktualisieren();
     zeichnen();
   }
   tick(); setInterval(tick, 10000);

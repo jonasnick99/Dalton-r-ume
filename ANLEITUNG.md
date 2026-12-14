@@ -1,84 +1,80 @@
-# Dalton-Raumanzeige – Schritt für Schritt
+# Dalton-Raumanzeige – Anleitung
 
-## Was du brauchst
-- Diese ZIP (entpackt)
-- Ein Google-Konto für Firebase (am besten ein Schul- oder Funktionskonto, nicht privat)
-- Dein GitHub-Konto
-- Einen Laptop mit Chrome oder Edge
-- Pro Monitor einen Rechner/Mini-PC mit Browser im Schulnetz
-- Die Startzeiten der 1. und 3. Stunde
-- Okay von Schulleitung und Datenschutzbeauftragter/m, Freigabe durch die Schul-IT für
-  `www.gstatic.com` und `*.firebasedatabase.app`
+## Dateien
+- `index.html` – Monitoranzeige (3D-Gebäude, Zeitleiste)
+- `lehrer.html` – Lehrerseite (QR-Code im Raum → Wochen-PIN → Farbe tippen)
+- `verwaltung.html` – nur für dich: Admin-Anmeldung, neuen Wochen-PIN erzeugen
+- `config.js` – Einstellungen (Firebase, Dalton-Zeiten, Fächer …)
+- `gemeinsam.js` – Logik, nicht ändern
+- `database.rules.json` – Sicherheitsregeln für Firebase
+- `QR-Codes-Raeume.pdf` – 64 QR-Karten zum Ausdrucken (nicht auf GitHub hochladen nötig)
 
-## Schritt 1 – Demo testen (5 Min.)
-`index.html` und `lehrer.html` per Doppelklick in Chrome öffnen (zwei Tabs). PIN `1234`.
-Raum schalten → die Anzeige im anderen Tab färbt sich um. Funktioniert nur auf diesem einen Gerät.
+## Umstellung auf den Wochen-PIN (einmalig, ca. 15 Min.)
 
-## Schritt 2 – Firebase einrichten (15 Min.)
-1. console.firebase.google.com → anmelden → neues Projekt, Name `dalton-raeume`.
-   Google Analytics ausschalten. Kostenloser Spark-Tarif, keine Kreditkarte nötig.
-2. Links: **Databases & Storage → Realtime Database → Datenbank erstellen**.
-   Standort **Belgien (europe-west1)** → **Gesperrter Modus (Locked mode)** → Fertig.
-3. Reiter **Regeln**: alles löschen, Inhalt von `database.rules.json` einfügen
-   (Datei mit dem Editor öffnen) → **Veröffentlichen**.
-4. Zahnrad → **Projekteinstellungen** → unten „Meine Apps“ → Web-Symbol `</>` →
-   Name „Raumanzeige“, Firebase Hosting **nicht** anhaken → registrieren.
-   Den Block `firebaseConfig = { … }` kopieren (nur den Teil mit den geschweiften Klammern).
-   Darin muss `databaseURL` stehen. Fehlt sie: Sie steht oben auf der Realtime-Database-Seite
-   (`https://dalton-raeume-default-rtdb.europe-west1.firebasedatabase.app`) und wird von Hand ergänzt.
+### 1. Firebase: Anmeldung einschalten
+console.firebase.google.com → Projekt **dalton-raeume** → links **Authentication** → „Jetzt starten“ →
+Reiter **Anmeldemethode (Sign-in method)**:
+- **Anonym** → aktivieren → Speichern
+- **E-Mail/Passwort** → aktivieren (nur den oberen Schalter, „E-Mail-Link“ bleibt aus) → Speichern
 
-## Schritt 3 – Auf GitHub hochladen (10 Min.)
-1. github.com → `+` → **New repository** → Name `dalton-raeume` → **Public** → Create.
-2. „uploading an existing file“ → die **6 Dateien** hineinziehen (nicht die ZIP, nicht den Ordner)
-   → **Commit changes**.
-3. **Settings → Pages** → Source „Deploy from a branch“ → Branch `main`, Ordner `/ (root)` → Save.
-   1–2 Minuten warten.
+Zur Sicherheit unter **Authentication → Einstellungen → Autorisierte Domains** `jonasnick99.github.io` hinzufügen.
 
-## Schritt 4 – config.js anpassen (direkt auf GitHub)
-`config.js` anklicken → Stift-Symbol (Edit):
-1. `firebase: null,` ersetzen durch den kopierten Block, **mit Komma am Ende**:
-   ```js
-   firebase: {
-     apiKey: "AIza…",
-     authDomain: "dalton-raeume.firebaseapp.com",
-     databaseURL: "https://dalton-raeume-default-rtdb.europe-west1.firebasedatabase.app",
-     projectId: "dalton-raeume",
-     storageBucket: "…",
-     messagingSenderId: "…",
-     appId: "…"
-   },
-   ```
-2. `pin: "1234"` → eigene PIN.
-3. Bei `daltonStunden` die echten Startzeiten der 1. und 3. Stunde eintragen.
-4. **Commit changes** → 1–2 Minuten warten.
+### 2. Firebase: neue Regeln
+**Realtime Database → Regeln** → alles löschen → Inhalt der neuen `database.rules.json` einfügen → **Veröffentlichen**.
+Ab jetzt kann niemand mehr schalten, bis ein Wochen-PIN gesetzt ist (Schritt 4).
 
-## Schritt 5 – Mit zwei Geräten testen (im Schulnetz!)
-- Laptop: `https://jonasnick99.github.io/dalton-raeume/` → die orange Demo-Leiste ist weg.
-- Handy: `https://jonasnick99.github.io/dalton-raeume/lehrer.html` → PIN → Raum auf Rot.
-  Der Laptop färbt sich innerhalb von 1–2 Sekunden um.
-- Klappt es nicht: Strg+F5 (Cache leeren). Sonst F12 → Konsole → Fehlermeldung.
-  Häufige Ursachen: Regeln nicht veröffentlicht, `databaseURL` fehlt, Komma vergessen.
+### 3. GitHub: Dateien hochladen
+Im Repository „Add file → Upload files“ → `index.html`, `lehrer.html`, `verwaltung.html`, `config.js`,
+`gemeinsam.js`, `database.rules.json`, `ANLEITUNG.md` hineinziehen → **Commit changes** → 1–2 Min. warten.
 
-## Schritt 6 – Monitore einrichten
-- Verknüpfung auf dem Desktop anlegen, Ziel:
-  `"C:\Program Files\Google\Chrome\Application\chrome.exe" --kiosk https://jonasnick99.github.io/dalton-raeume/`
-- Verknüpfung in den Autostart legen: Win+R → `shell:startup` → hineinkopieren.
-- Energieoptionen: Bildschirm **nie** ausschalten, kein Ruhezustand.
-- Hochkant aufgehängter Monitor: Windows-Anzeigeeinstellungen → Ausrichtung **Hochformat**.
-  Die Seite stellt dann selbst auf 2 × 2 Gebäude um.
+### 4. Admin-Konto anlegen und ersten PIN erzeugen
+1. `https://jonasnick99.github.io/Dalton-r-ume/verwaltung.html` öffnen.
+2. „Ersteinrichtung: Admin-Konto zum ersten Mal anlegen“ → deine E-Mail + **eigenes starkes Passwort**
+   (mind. 10 Zeichen, nicht der Wochen-PIN) → „Admin-Konto anlegen“.
+   Das geht nur ein einziges Mal: Danach kann niemand sonst über diesen Weg Admin werden.
+3. „Ersten PIN erzeugen“ → den Text für das Lehrer-Team kopieren und im **Lehrer**-Team posten.
+
+### 5. Testen (im Schulnetz)
+- Handy: einen QR-Code aus dem PDF scannen → PIN eingeben → Farbe tippen → Monitor färbt sich um.
+- Zweites Gerät ohne PIN (z. B. privates Tablet): QR scannen → es darf **nur** die PIN-Abfrage erscheinen.
+- Optional in Firebase: **Realtime Database → Regeln → Regel-Playground (Rules Playground)**.
+  Diese vier Fälle müssen so ausgehen:
+
+  | Simulationstyp | Ort | Authentifiziert | Daten | Erwartet |
+  |---|---|---|---|---|
+  | Lesen | `/raeume` | nein | – | **zulässig** |
+  | Festlegen (set) | `/raeume/443` | ja, Anbieter „Anonym“ | `{"status":"rot","zeit":1,"bis":1}` | **abgelehnt** |
+  | Lesen | `/geheim` | ja, Anbieter „Anonym“ | – | **abgelehnt** |
+  | Festlegen (set) | `/admins/abc` | ja, Anbieter „Anonym“, UID `abc` | `{"email":"x"}` | **abgelehnt** |
+
+### 6. QR-Karten
+`QR-Codes-Raeume.pdf` auf A4 drucken (Skalierung 100 %), an den gestrichelten Linien ausschneiden,
+laminieren. Die Karten dürfen offen hängen – sie enthalten kein Geheimnis, nur die Adresse des Raums.
+**Achtung:** Wird das Repository umbenannt, stimmen die QR-Codes nicht mehr.
+
+## Jede Woche (1 Minute)
+`verwaltung.html` → „Neuen PIN erzeugen“ → Text kopieren → im Lehrer-Team posten.
+Der alte PIN ist sofort ungültig. Jede Lehrkraft gibt den neuen beim nächsten Scannen einmal ein.
+Ist der PIN älter als 7 Tage, erinnert dich die Verwaltungsseite.
+
+## Wie die Sicherheit funktioniert (kurz)
+- Jedes Gerät meldet sich anonym bei Firebase an. Schalten darf es nur, wenn es den **aktuellen** PIN
+  abgegeben hat – das prüft Firebase selbst, nicht die Webseite.
+- Den PIN kann niemand auslesen außer dem Admin. Er steht nirgends im Code.
+- Firebase erlaubt nur **eine PIN-Eingabe alle 3 Sekunden** (für alle zusammen). Durchprobieren aller
+  100 Millionen PINs würde Jahre dauern – und nach einer Woche gibt es ohnehin einen neuen.
+- Schwachstelle bleibt der Mensch: Wer einer Lehrkraft beim Eintippen zuschaut oder den Teams-Post sieht,
+  kennt den PIN bis zum nächsten Wechsel.
+
+## Monitore einrichten
+- Verknüpfung, Ziel:
+  `"C:\Program Files\Google\Chrome\Application\chrome.exe" --kiosk https://jonasnick99.github.io/Dalton-r-ume/`
+- In den Autostart legen: Win+R → `shell:startup` → hineinkopieren.
+- Energieoptionen: Bildschirm **nie** ausschalten. Hochkant-Monitor: Windows-Ausrichtung **Hochformat**.
 - Kiosk-Modus beenden: Alt+F4.
 
-## Schritt 7 – Kollegium
-- Link zu `lehrer.html` und PIN im **Lehrer**-Team in Teams teilen, nicht im Schüler-Team.
-- iPad: Seite in Safari öffnen → Teilen → „Zum Home-Bildschirm“ → wirkt dann wie eine App.
-- Kurz erklären: Raum antippen → Angaben eintragen → Farbe antippen = speichern.
-  „Raum verlassen“ löscht sofort. Sonst verschwindet alles am Ende der Dalton-Stunde.
-
 ## Grenzen
-- Kostenloser Firebase-Tarif: 100 gleichzeitige Verbindungen (jeder Monitor und jede offene
-  Lehrerseite zählt als eine). Für eine Schule reicht das normalerweise.
-- Die PIN steht in `config.js` und ist im öffentlichen Repository lesbar. Sie hält vom zufälligen
-  Schalten ab, ist aber kein echter Schutz. Später besser: Anmeldung über das Microsoft-Schulkonto.
-- Gespeichert werden Raumnummer, Farbe, Uhrzeit und die Angaben der Lehrkraft (Name/Kürzel, Fach,
-  Hinweis) auf Google-Servern in der EU. Mit Schulleitung/Datenschutz abstimmen.
-- Weitere Räume später in `config.js` unter `extraRaeume` ergänzen.
+- Kostenloser Firebase-Tarif: 100 gleichzeitige Verbindungen (jeder Monitor und jede offene Seite zählt).
+- Gespeichert werden Raumnummer, Farbe, Uhrzeiten, Angaben der Lehrkraft (Kürzel, Fach, Hinweis) und die
+  E-Mail des Admins – auf Google-Servern in der EU. Mit Schulleitung/Datenschutz abstimmen.
+- Weitere Räume in `config.js` unter `extraRaeume` ergänzen (dann neue QR-Karten erzeugen lassen).

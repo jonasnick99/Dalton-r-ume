@@ -41,12 +41,20 @@
   }
 
   // Wann springt ein jetzt gesetzter Status zurück auf Grün?
+  //   (während einer Dalton-Zeit oder kurz davor -> bis zu deren Ende, sonst Standarddauer)
   function ablaufZeit(jetzt) {
+    const vorlauf = (typeof C.vorlaufMinuten === "number" ? C.vorlaufMinuten : 15) * 60000;
     for (const st of C.daltonStunden || []) {
       const beginn = uhrzeitHeute(st.start), ende = beginn + st.minuten * 60000;
-      if (jetzt >= beginn && jetzt < ende) return ende;
+      if (jetzt >= beginn - vorlauf && jetzt < ende) return ende;
     }
-    return jetzt + C.standardDauerMinuten * 60000;
+    // Sonst Standarddauer – endet die mitten in einer Dalton-Zeit, gilt der Eintrag bis zu deren Ende
+    const standard = jetzt + C.standardDauerMinuten * 60000;
+    for (const st of C.daltonStunden || []) {
+      const beginn = uhrzeitHeute(st.start), ende = beginn + st.minuten * 60000;
+      if (standard > beginn && standard < ende) return ende;
+    }
+    return standard;
   }
 
   // Ist ein Eintrag noch gültig? (abgelaufene Einträge zählen wie „kein Eintrag“)
@@ -114,5 +122,22 @@
   const TEXT = { gruen: "FREI", gelb: "FAST VOLL", rot: "VOLL" };
   const uhr = t => new Date(t).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" });
 
-  window.Dalton = { C, DEMO, alleRaeume, aktiv, status, angaben, beobachten, setzen, verbindung, ablaufZeit, TEXT, uhr };
+  // Namen (mit Rückfallwerten, falls eine ältere config.js die Einträge noch nicht hat)
+  const gebaeudeName = g => (C.gebaeudeNamen && C.gebaeudeNamen[g]) || "Bau " + g;
+  const stockName = s => (C.stockwerkNamen && C.stockwerkNamen[s]) || "Etage " + s;
+
+  // Dalton-Zeiten von heute als {name, beginn, ende} (Millisekunden)
+  function daltonPhasen() {
+    return (C.daltonStunden || []).map(st => {
+      const beginn = uhrzeitHeute(st.start);
+      return { name: st.name, beginn, ende: beginn + st.minuten * 60000 };
+    }).sort((a, b) => a.beginn - b.beginn);
+  }
+
+  // Für Lehrer- und Verwaltungsseite: Datenbank, Anmeldung (nur wenn firebase-auth geladen ist) und Server-Zeitstempel
+  const auth = !DEMO && firebase.auth ? firebase.auth() : null;
+  const ZEITSTEMPEL = DEMO ? null : firebase.database.ServerValue.TIMESTAMP;
+
+  window.Dalton = { C, DEMO, db, auth, ZEITSTEMPEL, alleRaeume, aktiv, status, angaben, beobachten, setzen, verbindung, ablaufZeit, TEXT, uhr,
+    uhrzeitHeute, gebaeudeName, stockName, daltonPhasen };
 })();

@@ -45,6 +45,11 @@
   .raumtitel { font-size: 30px; font-weight: 800; margin: 0 0 8px; }
   .demo { background: #fef0c7; color: #7a2e0e; padding: 10px 12px; border-radius: 10px; margin-bottom: 14px; font-size: 14px; display: none; }
   .versteckt { display: none; }
+  .phase { background: #ede9fe; color: #4c1d95; border-left: 5px solid #8b5cf6; padding: 10px 12px; border-radius: 10px; margin-bottom: 14px; font-size: 14px; }
+  .phase:empty { display: none; }
+  .hilfe { color: var(--muted); font-size: 13px; margin-top: 10px; }
+  .status-text { color: var(--muted); font-size: 15px; text-align: center; padding: 8px 0; }
+  .anderer { background: #e4e7ec; padding: 12px; width: 100%; font-size: 15px; margin-bottom: 14px; }
   .extra { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
   .extra .raum { padding: 12px 14px; font-size: 16px; }
   @media (max-width: 480px) { .zeile2 { grid-template-columns: 1fr; } .zeile2 > div + div label { margin-top: 12px; } }
@@ -76,17 +81,22 @@
 </script>
 <div class="wrap">
   <h1>Dalton-Raum schalten</h1>
-  <div class="demo" id="demo">DEMO-MODUS: Änderungen sind nur in diesem Browser sichtbar. Für den echten Betrieb Firebase in config.js eintragen.</div>
+  <div class="demo" id="demo">DEMO-MODUS: Änderungen sind nur in diesem Browser sichtbar (Test-PIN 12345678). Für den echten Betrieb Firebase in config.js eintragen.</div>
 
-  <div class="karte" id="login">
-    <label for="pin">Lehrer-PIN</label>
-    <input id="pin" type="password" inputmode="numeric" autocomplete="off">
-    <button class="primaer" id="loginBtn">Weiter</button>
+  <div class="karte" id="verbinde"><div class="status-text">Verbinde …</div></div>
+
+  <div class="karte versteckt" id="login">
+    <label for="pin">Wochen-PIN (8 Ziffern)</label>
+    <input id="pin" type="password" inputmode="numeric" autocomplete="off" maxlength="9">
+    <button class="primaer" id="loginBtn">Freischalten</button>
     <div class="fehler" id="fehler"></div>
+    <div class="hilfe">Den aktuellen PIN gibt es jede Woche im Lehrer-Team. Er wird pro Gerät nur einmal pro Woche abgefragt.</div>
   </div>
 
   <div id="app" class="versteckt">
-    <div class="karte">
+    <div class="phase" id="phase"></div>
+    <button class="anderer versteckt" id="andererRaum">Anderen Raum wählen</button>
+    <div class="karte" id="rasterKarte">
       <div class="tabs" id="tabs"></div>
       <div id="raster"></div>
       <div class="extra" id="extra"></div>
@@ -125,6 +135,7 @@
 
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="config.js"></script>
 <script src="gemeinsam.js"></script>
 <script>
@@ -150,14 +161,76 @@
   function zaehlen() { $("zaehler").textContent = $("notiz").value.length + " / " + C.maxHinweis; }
   $("notiz").addEventListener("input", zaehlen);
 
-  // --- PIN ---
-  function starten() { $("login").classList.add("versteckt"); $("app").classList.remove("versteckt"); aufbauen(); }
-  if (holen("dalton-pin") === C.pin) starten();
+  // --- Raum aus dem QR-Code (lehrer.html?raum=443) ---
+  const qrRaum = (() => {
+    const nr = new URLSearchParams(location.search).get("raum");
+    return nr && D.alleRaeume().some(r => r.nr === nr) ? nr : null;
+  })();
+  if (qrRaum) $("andererRaum").onclick = () => { $("rasterKarte").classList.remove("versteckt"); $("andererRaum").classList.add("versteckt"); };
+
+  // --- Wochen-PIN: Firebase prüft ihn, die Seite kennt ihn nicht ---
+  let gestartet = false;
+  function zeigen(id) { ["verbinde", "login", "app"].forEach(x => $(x).classList.toggle("versteckt", x !== id)); }
+  function loginZeigen(meldung) { zeigen("login"); $("fehler").textContent = meldung || ""; $("loginBtn").disabled = false; }
+  function starten() {
+    zeigen("app");
+    if (gestartet) return;
+    gestartet = true;
+    if (qrRaum) {
+      const g = D.alleRaeume().find(r => r.nr === qrRaum).gebaeude;
+      if (g) gebaeude = g;
+      $("rasterKarte").classList.add("versteckt"); $("andererRaum").classList.remove("versteckt");
+    }
+    aufbauen();
+    if (qrRaum) waehlen(qrRaum);
+  }
+  const uid = () => D.auth && D.auth.currentUser ? D.auth.currentUser.uid : null;
+
+  // Ist dieses Gerät mit dem AKTUELLEN Wochen-PIN freigeschaltet? (Testschreiben, das nur dann erlaubt ist)
+  function pruefen() {
+    if (D.DEMO) return Promise.resolve(holen("dalton-demo-freigabe") === (C.demoPin || "12345678"));
+    return D.db.ref("pruefung/" + uid()).set(D.ZEITSTEMPEL).then(() => true, () => false);
+  }
+  // PIN abgeben: zusammen mit dem Zeitstempel für die Drosselung (max. 1 Versuch alle 3 Sekunden)
+  function freischalten(pin, versuch) {
+    versuch = versuch || 1;
+    $("fehler").textContent = "Wird geprüft …"; $("loginBtn").disabled = true;
+    const abgeben = D.DEMO
+      ? Promise.resolve(merken("dalton-demo-freigabe", pin))
+      : D.db.ref().update({ "pinVersuch": { zeit: D.ZEITSTEMPEL }, ["freigaben/" + uid()]: { pin: pin, zeit: D.ZEITSTEMPEL } });
+    abgeben.then(pruefen).then(ok => {
+      if (ok) { $("pin").value = ""; starten(); }
+      else loginZeigen("PIN falsch – bitte den aktuellen PIN aus dem Lehrer-Team eingeben.");
+    }, () => {
+      if (versuch < 4) setTimeout(() => freischalten(pin, versuch + 1), 1500);
+      else loginZeigen("Gerade zu viele Versuche – bitte in ein paar Sekunden erneut tippen.");
+    });
+  }
   $("loginBtn").onclick = () => {
-    if ($("pin").value === C.pin) { merken("dalton-pin", C.pin); starten(); }
-    else $("fehler").textContent = "PIN falsch.";
+    const pin = $("pin").value.replace(/\D/g, "");
+    if (pin.length !== 8) { $("fehler").textContent = "Der PIN hat 8 Ziffern."; return; }
+    freischalten(pin);
   };
   $("pin").addEventListener("keydown", e => { if (e.key === "Enter") $("loginBtn").click(); });
+
+  // Beim Laden: anmelden (anonym) und prüfen, ob das Gerät schon freigeschaltet ist
+  if (D.DEMO) pruefen().then(ok => ok ? starten() : loginZeigen());
+  else {
+    if (!D.auth) throw new Error("firebase-auth-compat.js fehlt in lehrer.html.");
+    D.auth.onAuthStateChanged(user => {
+      if (!user) {
+        D.auth.signInAnonymously().catch(err => loginZeigen("Anmeldung bei Firebase fehlgeschlagen (" + (err.code || err.message) +
+          "). Ist „Anonym“ unter Authentication → Anmeldemethode aktiviert?"));
+        return;
+      }
+      pruefen().then(ok => ok ? starten() : loginZeigen());
+    });
+  }
+  // Speichern verweigert = PIN inzwischen gewechselt -> neuen PIN abfragen
+  function speicherFehler(err) {
+    if (/permission/i.test((err && (err.code || err.message)) || "")) loginZeigen("Der Wochen-PIN wurde gewechselt. Bitte den neuen PIN eingeben.");
+    else $("info").textContent = "Fehler beim Speichern: " + (err && err.message);
+  }
 
   // --- Raumraster ---
   function knopf(nr, titel) { return '<button class="raum" data-nr="' + nr + '">' + titel + '<small></small></button>'; }
@@ -165,14 +238,14 @@
     $("tabs").innerHTML = "";
     C.gebaeude.forEach(g => {
       const b = document.createElement("button");
-      b.textContent = C.gebaeudeNamen[g] || "Gebäude " + g;
+      b.textContent = D.gebaeudeName(g);
       b.className = g === gebaeude ? "aktiv" : "";
       b.onclick = () => { gebaeude = g; merken("dalton-gebaeude", g); aufbauen(); };
       $("tabs").appendChild(b);
     });
     let html = "";
     [...C.stockwerke].reverse().forEach(s => {
-      html += '<div class="reihe"><div class="og">' + s + '. OG</div>';
+      html += '<div class="reihe"><div class="og">' + D.stockName(s) + '</div>';
       for (let r = 1; r <= C.raeumeProStockwerk; r++) html += knopf("" + gebaeude + s + r, "" + gebaeude + s + r);
       html += "</div>";
     });
@@ -218,17 +291,27 @@
     const werte = { status: b.dataset.s, lehrer: $("lehrer").value, fach: $("fach").value, hinweis: $("notiz").value };
     merken("dalton-lehrer", werte.lehrer.trim()); merken("dalton-fach", werte.fach.trim());
     $("info").textContent = "Wird gespeichert …";
-    D.setzen(gewaehlt, werte).catch(err => { $("info").textContent = "Fehler beim Speichern: " + err.message; });
+    D.setzen(gewaehlt, werte).catch(speicherFehler);
   });
 
   $("verlassen").onclick = () => {
     if (!gewaehlt) return;
     $("notiz").value = ""; zaehlen();
-    D.setzen(gewaehlt, null).catch(err => { $("info").textContent = "Fehler beim Löschen: " + err.message; });
+    D.setzen(gewaehlt, null).catch(speicherFehler);
   };
 
   D.beobachten(d => { daten = d; faerben(); });
   setInterval(faerben, 15000);
+
+  // Hinweis, wenn gerade keine Dalton-Zeit ist (dann sind die Monitore ausgegraut)
+  function phaseZeigen() {
+    const jetzt = Date.now(), ph = D.daltonPhasen();
+    const lauf = ph.find(p => jetzt >= p.beginn && jetzt < p.ende), naechste = ph.find(p => p.beginn > jetzt);
+    $("phase").textContent = !ph.length || lauf ? "" : naechste
+      ? "Gerade keine Dalton-Zeit – die Monitore sind ausgegraut. Einträge erscheinen ab " + D.uhr(naechste.beginn) + " Uhr."
+      : "Heute keine Dalton-Zeit mehr – die Monitore sind ausgegraut.";
+  }
+  phaseZeigen(); setInterval(phaseZeigen, 30000);
 </script>
 </body>
 </html>

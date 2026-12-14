@@ -1,0 +1,253 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Dalton Verwaltung</title>
+<style>
+  :root { --bg: #f4f6f8; --panel: #fff; --text: #1b1f24; --muted: #667085; --linie: #d0d5dd;
+    --rot: #d64545; --akzent: #2b59c3; --lila: #8b5cf6; --lila-hell: #ede9fe; --lila-dunkel: #4c1d95; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  .wrap { max-width: 640px; margin: 0 auto; padding: 16px; }
+  h1 { font-size: 22px; margin: 4px 0 14px; }
+  h2 { font-size: 17px; margin: 0 0 10px; }
+  .karte { background: var(--panel); border-radius: 14px; padding: 16px; box-shadow: 0 1px 3px rgba(0,0,0,.08); margin-bottom: 14px; }
+  label { display: block; font-size: 14px; color: var(--muted); margin: 12px 0 4px; }
+  input, textarea { font: inherit; font-size: 17px; padding: 10px 12px; width: 100%; border: 1px solid var(--linie); border-radius: 10px; background: #fff; color: var(--text); }
+  textarea { font-size: 15px; min-height: 140px; resize: vertical; }
+  button { font: inherit; cursor: pointer; border: none; border-radius: 10px; }
+  button:disabled { opacity: .6; cursor: default; }
+  .primaer { background: var(--akzent); color: #fff; padding: 13px 16px; width: 100%; font-size: 17px; margin-top: 14px; }
+  .lila { background: var(--lila); }
+  .zweit { background: #e4e7ec; color: var(--text); padding: 10px 14px; font-size: 15px; }
+  .link { background: none; color: var(--akzent); text-decoration: underline; padding: 8px 0; font-size: 14px; }
+  .meldung { margin-top: 10px; min-height: 1.2em; font-size: 15px; }
+  .meldung.fehler { color: var(--rot); }
+  .meldung.ok { color: #1f7a45; }
+  .pin { font-size: 44px; font-weight: 800; letter-spacing: .12em; text-align: center; font-variant-numeric: tabular-nums;
+    background: var(--lila-hell); color: var(--lila-dunkel); border-radius: 12px; padding: 14px 8px; margin: 6px 0 8px; }
+  .klein { color: var(--muted); font-size: 14px; }
+  .warnung { background: #fef0c7; color: #7a2e0e; padding: 10px 12px; border-radius: 10px; font-size: 14px; margin-top: 10px; }
+  .zeile { display: flex; gap: 10px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
+  .versteckt { display: none; }
+</style>
+</head>
+<body>
+<script>
+  // Fehler sichtbar machen, statt eine leere Seite zu zeigen
+  window.daltonFehler = function (text) {
+    if (document.getElementById("fehlerbox")) return;
+    var box = document.createElement("div");
+    box.id = "fehlerbox";
+    box.style.cssText = "position:fixed;left:16px;right:16px;top:16px;z-index:99;background:#b42318;color:#fff;" +
+      "padding:16px 20px;border-radius:10px;font:18px/1.45 system-ui,sans-serif;box-shadow:0 4px 20px rgba(0,0,0,.4)";
+    var t = document.createElement("b"); t.textContent = "Die Seite kann nicht starten";
+    var z = document.createElement("div"); z.textContent = text;
+    box.appendChild(t); box.appendChild(z);
+    (document.body || document.documentElement).appendChild(box);
+  };
+  window.addEventListener("error", function (e) {
+    if (e.message === "Script error.") return;
+    var datei = (e.filename || "").split("/").pop();
+    if (datei === "config.js") daltonFehler("Tippfehler in config.js, Zeile " + e.lineno + " (" + e.message + ").");
+    else daltonFehler((e.error && e.error.message) || e.message);
+  });
+</script>
+<div class="wrap">
+  <h1>Dalton-Räume · Verwaltung</h1>
+
+  <div class="karte versteckt" id="demo">Die Verwaltung funktioniert nur mit Firebase. Im Demo-Modus gilt der Test-PIN aus config.js.</div>
+
+  <!-- Anmelden -->
+  <div class="karte versteckt" id="anmelden">
+    <h2 id="anmeldeTitel">Als Admin anmelden</h2>
+    <label for="email">E-Mail</label>
+    <input id="email" type="email" autocomplete="username">
+    <label for="passwort">Passwort</label>
+    <input id="passwort" type="password" autocomplete="current-password">
+    <button class="primaer" id="anmeldeBtn">Anmelden</button>
+    <div class="meldung" id="anmeldeMeldung"></div>
+    <button class="link" id="ersteinrichtungLink">Ersteinrichtung: Admin-Konto zum ersten Mal anlegen</button>
+    <div class="klein versteckt" id="ersteinrichtungHinweis">Das klappt nur, solange es noch keinen Admin gibt. Nimm ein eigenes, starkes Passwort (mind. 10 Zeichen) – nicht den Wochen-PIN.</div>
+  </div>
+
+  <!-- Kein Admin -->
+  <div class="karte versteckt" id="keinAdmin">
+    <h2>Kein Admin-Zugang</h2>
+    <p class="klein">Dieses Konto (<span id="keinAdminEmail"></span>) ist nicht als Admin eingetragen.</p>
+    <button class="zweit" id="adminEintragenBtn">Als ersten Admin eintragen (nur bei Ersteinrichtung möglich)</button>
+    <div class="meldung" id="keinAdminMeldung"></div>
+    <button class="link" id="abmeldenBtn2">Abmelden</button>
+  </div>
+
+  <!-- Wochen-PIN -->
+  <div id="verwaltung" class="versteckt">
+    <div class="karte">
+      <div class="zeile"><h2>Aktueller Wochen-PIN</h2><span class="klein" id="angemeldet"></span></div>
+      <div class="pin" id="pinAnzeige">–</div>
+      <div class="klein" id="pinSeit"></div>
+      <div class="warnung versteckt" id="pinAlt"></div>
+      <button class="primaer lila" id="neuBtn">Neuen PIN erzeugen</button>
+      <div class="meldung" id="pinMeldung"></div>
+    </div>
+
+    <div class="karte versteckt" id="teamsKarte">
+      <h2>Text für das Lehrer-Team</h2>
+      <textarea id="teamsText" readonly></textarea>
+      <button class="zweit" id="kopierenBtn" style="margin-top:10px">Text kopieren</button>
+      <span class="klein" id="kopiert"></span>
+    </div>
+
+    <div class="karte">
+      <h2>Überblick</h2>
+      <div class="klein" id="geraete">–</div>
+      <p class="klein">Ein neuer PIN macht alle bisherigen Freischaltungen sofort ungültig. Jede Lehrkraft gibt den neuen PIN beim nächsten Scannen einmal ein.</p>
+      <button class="link" id="abmeldenBtn">Abmelden</button>
+    </div>
+  </div>
+</div>
+
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="config.js"></script>
+<script src="gemeinsam.js"></script>
+<script>
+  const D = window.Dalton;
+  const $ = id => document.getElementById(id);
+  const zeigen = id => ["anmelden", "keinAdmin", "verwaltung"].forEach(x => $(x).classList.toggle("versteckt", x !== id));
+  function meldung(id, text, art) { $(id).textContent = text || ""; $(id).className = "meldung" + (art ? " " + art : ""); }
+  const gruppiert = pin => pin ? pin.slice(0, 4) + " " + pin.slice(4) : "–";
+  const datum = t => new Date(t).toLocaleString("de-DE", { weekday: "short", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+
+  const FEHLERTEXTE = {
+    "auth/invalid-credential": "E-Mail oder Passwort falsch.",
+    "auth/invalid-login-credentials": "E-Mail oder Passwort falsch.",
+    "auth/wrong-password": "E-Mail oder Passwort falsch.",
+    "auth/user-not-found": "E-Mail oder Passwort falsch.",
+    "auth/invalid-email": "Das ist keine gültige E-Mail-Adresse.",
+    "auth/email-already-in-use": "Für diese E-Mail gibt es schon ein Konto – bitte normal anmelden.",
+    "auth/weak-password": "Passwort zu kurz (mindestens 6 Zeichen, besser 10 oder mehr).",
+    "auth/too-many-requests": "Zu viele Versuche – bitte ein paar Minuten warten.",
+    "auth/operation-not-allowed": "„E-Mail/Passwort“ ist in Firebase noch nicht aktiviert (Authentication → Anmeldemethode).",
+    "auth/network-request-failed": "Keine Verbindung zu Firebase."
+  };
+  const fehlertext = err => FEHLERTEXTE[err && err.code] || ("Fehler: " + ((err && (err.code || err.message)) || "unbekannt"));
+
+  if (D.DEMO) { $("demo").classList.remove("versteckt"); }
+  else {
+    if (!D.auth) throw new Error("firebase-auth-compat.js fehlt in verwaltung.html.");
+
+    // ---------- Anmelden / Ersteinrichtung ----------
+    let ersteinrichtung = false, einrichtungLaeuft = false;
+    $("ersteinrichtungLink").onclick = () => {
+      ersteinrichtung = !ersteinrichtung;
+      $("anmeldeTitel").textContent = ersteinrichtung ? "Ersteinrichtung: Admin-Konto anlegen" : "Als Admin anmelden";
+      $("anmeldeBtn").textContent = ersteinrichtung ? "Admin-Konto anlegen" : "Anmelden";
+      $("passwort").autocomplete = ersteinrichtung ? "new-password" : "current-password";
+      $("ersteinrichtungHinweis").classList.toggle("versteckt", !ersteinrichtung);
+      $("ersteinrichtungLink").textContent = ersteinrichtung ? "Zurück zur normalen Anmeldung" : "Ersteinrichtung: Admin-Konto zum ersten Mal anlegen";
+      meldung("anmeldeMeldung", "");
+    };
+    $("anmeldeBtn").onclick = () => {
+      const email = $("email").value.trim(), pw = $("passwort").value;
+      if (!email || !pw) { meldung("anmeldeMeldung", "Bitte E-Mail und Passwort eingeben.", "fehler"); return; }
+      if (ersteinrichtung && pw.length < 10) { meldung("anmeldeMeldung", "Bitte ein Passwort mit mindestens 10 Zeichen wählen.", "fehler"); return; }
+      $("anmeldeBtn").disabled = true; meldung("anmeldeMeldung", "Einen Moment …");
+      einrichtungLaeuft = ersteinrichtung;
+      const vorgang = ersteinrichtung
+        ? D.auth.createUserWithEmailAndPassword(email, pw).then(c => adminEintragen(c.user))
+        : D.auth.signInWithEmailAndPassword(email, pw);
+      vorgang.catch(err => meldung("anmeldeMeldung", fehlertext(err), "fehler"))
+        .finally(() => { $("anmeldeBtn").disabled = false; einrichtungLaeuft = false; });
+    };
+    $("passwort").addEventListener("keydown", e => { if (e.key === "Enter") $("anmeldeBtn").click(); });
+
+    function adminEintragen(user) {
+      return D.db.ref("admins/" + user.uid).set({ email: user.email || "" })
+        .then(() => ladeVerwaltung(user))
+        .catch(() => { zeigen("keinAdmin"); $("keinAdminEmail").textContent = user.email; meldung("keinAdminMeldung", "Es gibt bereits einen Admin. Ein bestehender Admin muss dich eintragen.", "fehler"); });
+    }
+    $("adminEintragenBtn").onclick = () => adminEintragen(D.auth.currentUser);
+    $("abmeldenBtn").onclick = $("abmeldenBtn2").onclick = () => D.auth.signOut();
+
+    // ---------- Anmeldestatus ----------
+    let pinRef = null;
+    D.auth.onAuthStateChanged(user => {
+      if (pinRef) { pinRef.off(); pinRef = null; }
+      if (!user || user.isAnonymous) { zeigen("anmelden"); return; }   // anonym = Lehrergerät, kein Admin
+      if (einrichtungLaeuft) return;                                      // Ersteinrichtung lädt selbst, sobald der Admin eingetragen ist
+      ladeVerwaltung(user);
+    });
+
+    // ---------- Verwaltung ----------
+    let aktuell = null;
+    function ladeVerwaltung(user) {
+      if (pinRef) pinRef.off();
+      pinRef = D.db.ref("geheim");
+      pinRef.on("value", snap => {
+        zeigen("verwaltung");
+        $("angemeldet").textContent = user.email || "";
+        aktuell = snap.val();
+        $("pinAnzeige").textContent = gruppiert(aktuell && aktuell.pin);
+        if (!aktuell) {
+          $("pinSeit").textContent = "Noch kein PIN gesetzt – Lehrkräfte können noch keine Räume schalten.";
+          $("pinAlt").classList.add("versteckt");
+          $("neuBtn").textContent = "Ersten PIN erzeugen";
+        } else {
+          const tage = Math.floor((Date.now() - aktuell.geaendert) / 86400000);
+          $("pinSeit").textContent = "Gültig seit " + datum(aktuell.geaendert) + (tage > 0 ? " (vor " + tage + (tage === 1 ? " Tag)" : " Tagen)") : " (heute)");
+          $("pinAlt").textContent = "Der PIN ist " + tage + " Tage alt – Zeit für einen neuen.";
+          $("pinAlt").classList.toggle("versteckt", tage < 7);
+          $("neuBtn").textContent = "Neuen PIN erzeugen";
+        }
+        geraeteZaehlen();
+      }, () => {
+        // Lesen verweigert = kein Admin
+        zeigen("keinAdmin"); $("keinAdminEmail").textContent = user.email || "";
+        meldung("keinAdminMeldung", "");
+      });
+    }
+
+    function geraeteZaehlen() {
+      D.db.ref("freigaben").once("value").then(snap => {
+        const alle = snap.val() || {};
+        const n = Object.values(alle).filter(f => aktuell && f.pin === aktuell.pin).length;
+        $("geraete").textContent = aktuell ? "Mit dem aktuellen PIN freigeschaltete Geräte: " + n : "Noch keine Geräte freigeschaltet.";
+      }, () => { $("geraete").textContent = "–"; });
+    }
+
+    // Zufälliger 8-stelliger PIN (kryptografisch sicher)
+    function zufallsPin() {
+      let pin = "";
+      const puffer = new Uint8Array(1);
+      while (pin.length < 8) { crypto.getRandomValues(puffer); if (puffer[0] < 250) pin += puffer[0] % 10; }
+      return pin;
+    }
+
+    $("neuBtn").onclick = () => {
+      if (aktuell && !confirm("Neuen PIN erzeugen? Der alte PIN wird sofort ungültig – alle Lehrkräfte müssen den neuen einmal eingeben.")) return;
+      const pin = zufallsPin();
+      $("neuBtn").disabled = true; meldung("pinMeldung", "Wird gespeichert …");
+      D.db.ref("geheim").set({ pin: pin, geaendert: D.ZEITSTEMPEL }).then(() => {
+        meldung("pinMeldung", "Neuer PIN ist aktiv.", "ok");
+        const adresse = location.href.replace(/verwaltung\.html.*$/, "lehrer.html");
+        $("teamsText").value = "Dalton-Räume: Der Wochen-PIN ist ab sofort " + gruppiert(pin) + ".\n" +
+          "Bitte nicht an Schülerinnen und Schüler weitergeben. Einmal pro Gerät eingeben, wenn ihr den QR-Code im Raum scannt " +
+          "(oder über " + adresse + ").";
+        $("teamsKarte").classList.remove("versteckt"); $("kopiert").textContent = "";
+      }).catch(err => meldung("pinMeldung", "Speichern fehlgeschlagen: " + (err.code || err.message), "fehler"))
+        .finally(() => { $("neuBtn").disabled = false; });
+    };
+    $("kopierenBtn").onclick = () => {
+      const text = $("teamsText").value;
+      (navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject())
+        .then(() => { $("kopiert").textContent = " Kopiert!"; })
+        .catch(() => { $("teamsText").select(); document.execCommand("copy"); $("kopiert").textContent = " Kopiert!"; });
+    };
+  }
+</script>
+</body>
+</html>
