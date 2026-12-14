@@ -71,7 +71,7 @@
   };
   window.addEventListener("error", function (e) {
     if (e.message === "Script error.") return; // Browser verbirgt Details (z. B. bei Doppelklick-Öffnen) – klare Meldung folgt
-    var datei = (e.filename || "").split("/").pop();
+    var datei = (e.filename || "").split("?")[0].split("/").pop();
     if (datei === "config.js")
       daltonFehler("Tippfehler in config.js, Zeile " + e.lineno + " (" + e.message + "). Meist fehlt ein Komma oder eine Klammer, " +
         "oder „const firebaseConfig =“ bzw. „;“ wurde mitkopiert.");
@@ -136,8 +136,8 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
-<script src="config.js"></script>
-<script src="gemeinsam.js"></script>
+<script src="config.js?v=20261214"></script>
+<script src="gemeinsam.js?v=20261214"></script>
 <script>
   const D = window.Dalton, C = D.C;
   const $ = id => document.getElementById(id);
