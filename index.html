@@ -123,6 +123,8 @@
   .extra:empty { display: none; }
   .extra .raum { padding: calc(var(--u) * .8) calc(var(--u) * 1.4); min-width: calc(var(--u) * 14); }
   .extra .raum .nr { font-size: calc(var(--u) * 2.6); }
+  .demo-marke { display: inline-block; vertical-align: middle; margin-left: calc(var(--u) * 1); background: var(--dalton); color: #fff;
+    font-size: calc(var(--u) * 1.4); font-weight: 800; letter-spacing: .08em; padding: calc(var(--u) * .3) calc(var(--u) * .8); border-radius: calc(var(--u) * .5); }
   .hinweis { position: fixed; bottom: calc(var(--u) * 1); left: 50%; transform: translateX(-50%); background: #b54708; color: #fff; z-index: 5;
     padding: calc(var(--u) * .6) calc(var(--u) * 1.2); border-radius: 8px; font-size: calc(var(--u) * 1.8); display: none; }
 
@@ -203,6 +205,12 @@
   const $ = id => document.getElementById(id);
   let daten = {};
   if (C.daltonFarbe) document.documentElement.style.setProperty("--dalton", C.daltonFarbe);
+  // Demo-Ansicht (index.html?demo bzw. demo.html): echte Daten, aber nie ausgegraut – unabhängig von der Dalton-Zeit
+  const DEMO_ANSICHT = new URLSearchParams(location.search).has("demo");
+  if (DEMO_ANSICHT) {
+    document.querySelector("h1").insertAdjacentHTML("beforeend", '<span class="demo-marke">DEMO</span>');
+    document.title = "Dalton Raumanzeige Demo";
+  }
 
   // Eine Raum-Kachel (Texte der Lehrkräfte werden später nur per textContent eingesetzt -> kein HTML möglich)
   const kachel = (nr, titel, stil) => '<div class="raum gruen" id="r' + nr + '"' + (stil ? ' style="' + stil + '"' : "") +
@@ -295,7 +303,7 @@
     phasen.forEach((ph, i) => { const el = $("zlD" + i); if (el) el.classList.toggle("aktiv", ph === lauf); });
     document.querySelectorAll(".zl-dalton, .zl-fach").forEach(el => el.classList.toggle("vorbei", Number(el.dataset.ende) <= jetzt));
     // Außerhalb der Dalton-Zeit: Räume ausgrauen + Hinweis
-    const grau = phasen.length > 0 && !lauf;
+    const grau = !DEMO_ANSICHT && phasen.length > 0 && !lauf;
     document.body.classList.toggle("ausser-dalton", grau);
     if (grau) {
       const erste = phasen[0];
